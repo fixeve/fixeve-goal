@@ -1,59 +1,333 @@
 <!DOCTYPE html>
-<html>
+<html lang="ja">
 <head>
-  <meta charset="UTF-8">
-  <title>シンプルカレンダー</title>
-  <style>
-    table { border-collapse: collapse; width: 100%; }
-    th, td { border: 1px solid #000; padding: 10px; text-align: center; }
-    th { background-color: #f0f0f0; }
-    td { height: 50px; }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fixeve 目標</title>
+
+<style>
+:root{
+  --bg:#f4f6f8;
+  --card:#ffffff;
+  --accent:#007aff;
+  --danger:#ff3b30;
+  --text:#222;
+}
+body{
+  margin:0;
+  font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Helvetica Neue",Arial;
+  background:var(--bg);
+  color:var(--text);
+}
+.container{
+  max-width:720px;
+  margin:0 auto;
+  padding:14px 14px 140px;
+}
+.header{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  padding:12px 4px;
+}
+.header h1{
+  margin:0;
+  font-size:20px;
+}
+.goal-list{
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+  margin-top:10px;
+}
+.goal-card{
+  background:var(--card);
+  border-radius:14px;
+  padding:14px;
+  box-shadow:0 1px 4px rgba(0,0,0,.05);
+  border:1px solid #e6eaef;
+}
+.goal-main{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:10px;
+  cursor:pointer;
+}
+.goal-title{
+  font-weight:700;
+  font-size:16px;
+}
+.goal-countdown{
+  font-weight:700;
+  font-size:14px;
+  color:var(--accent);
+  white-space:nowrap;
+}
+.goal-actions{
+  display:flex;
+  gap:10px;
+  margin-top:10px;
+}
+.goal-actions button{
+  flex:1;
+  padding:8px 0;
+  border:none;
+  border-radius:10px;
+  font-size:14px;
+  cursor:pointer;
+}
+.edit-btn{background:#e9f1ff;color:#005bd1;}
+.delete-btn{background:#ffecec;color:#c70000;}
+
+.bottom-bar{
+  position:fixed;
+  bottom:0;
+  left:0;
+  right:0;
+  background:#fff;
+  border-top:1px solid #e6eaef;
+  padding:10px 14px 16px;
+}
+.bottom-inner{
+  max-width:720px;
+  margin:0 auto;
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+}
+.bottom-inner button,a{
+  width:100%;
+  text-align:center;
+  padding:12px 0;
+  border-radius:999px;
+  font-weight:700;
+  border:none;
+  cursor:pointer;
+  text-decoration:none;
+}
+.create-btn{background:var(--accent);color:#fff;}
+.home-btn{background:#e9ecef;color:#333;}
+.clear-btn{background:var(--danger);color:#fff;}
+
+.modal{
+  position:fixed;
+  inset:0;
+  background:rgba(0,0,0,.4);
+  display:none;
+  align-items:center;
+  justify-content:center;
+  z-index:999;
+}
+.modal-content{
+  background:#fff;
+  width:90%;
+  max-width:420px;
+  border-radius:14px;
+  padding:16px;
+}
+.modal-content h2{
+  margin:0 0 10px;
+  font-size:18px;
+}
+.modal-content input,
+.modal-content textarea{
+  width:100%;
+  box-sizing:border-box;
+  padding:10px;
+  margin-bottom:10px;
+  border-radius:8px;
+  border:1px solid #ccc;
+  font-size:14px;
+}
+.modal-content textarea{min-height:90px;}
+.modal-actions{
+  display:flex;
+  gap:10px;
+}
+.modal-actions button{
+  flex:1;
+  padding:10px 0;
+  border-radius:999px;
+  border:none;
+  font-weight:700;
+  cursor:pointer;
+}
+.save-btn{background:var(--accent);color:#fff;}
+.cancel-btn{background:#eee;}
+.note-text{
+  white-space:pre-wrap;
+  font-size:14px;
+  line-height:1.5;
+}
+</style>
 </head>
+
 <body>
-  <h1 id="monthYear"></h1>
-  <table id="calendar">
-    <thead>
-      <tr>
-        <th>日</th><th>月</th><th>火</th><th>水</th><th>木</th><th>金</th><th>土</th>
-      </tr>
-    </thead>
-    <tbody id="calendarBody">
-      <!-- 日付はここに追加 -->
-    </tbody>
-  </table>
+<div class="container">
+  <div class="header">
+    <div style="font-size:22px">🎯</div>
+    <h1>目標</h1>
+  </div>
 
-  <script>
-    function createCalendar(year, month) {
-      const calendarBody = document.getElementById("calendarBody");
-      calendarBody.innerHTML = ""; // 既存をクリア
+  <div class="goal-list" id="goalList"></div>
+</div>
 
-      document.getElementById("monthYear").textContent = `${year}年 ${month+1}月`;
+<!-- 作成 / 編集 モーダル -->
+<div class="modal" id="editModal">
+  <div class="modal-content">
+    <h2 id="modalTitle">目標作成</h2>
+    <input id="goalTitle" placeholder="タイトル">
+    <input id="goalDate" type="date">
+    <textarea id="goalNote" placeholder="備考"></textarea>
+    <div class="modal-actions">
+      <button class="cancel-btn" onclick="closeModal()">キャンセル</button>
+      <button class="save-btn" onclick="saveGoal()">保存</button>
+    </div>
+  </div>
+</div>
 
-      const firstDay = new Date(year, month, 1).getDay(); // 1日の曜日
-      const lastDate = new Date(year, month + 1, 0).getDate(); // 月末日
+<!-- 備考表示モーダル -->
+<div class="modal" id="noteModal">
+  <div class="modal-content">
+    <h2>備考</h2>
+    <div class="note-text" id="noteText"></div>
+    <div class="modal-actions">
+      <button class="save-btn" onclick="closeNote()">閉じる</button>
+    </div>
+  </div>
+</div>
 
-      let date = 1;
-      for (let i = 0; i < 6; i++) { // 最大6行
-        const row = document.createElement("tr");
-        for (let j = 0; j < 7; j++) {
-          const cell = document.createElement("td");
-          if (i === 0 && j < firstDay) {
-            cell.textContent = "";
-          } else if (date > lastDate) {
-            cell.textContent = "";
-          } else {
-            cell.textContent = date;
-            date++;
-          }
-          row.appendChild(cell);
-        }
-        calendarBody.appendChild(row);
-      }
-    }
+<!-- 下部ボタン -->
+<div class="bottom-bar">
+  <div class="bottom-inner">
+    <button class="create-btn" onclick="openCreate()">＋ 新規作成</button>
+    <a class="home-btn" href="https://fixeve.github.io/fixeve-home/">ホームへ戻る</a>
+    <button class="clear-btn" onclick="clearAll()">目標を一括破壊</button>
+  </div>
+</div>
 
-    const today = new Date();
-    createCalendar(today.getFullYear(), today.getMonth());
-  </script>
+<script>
+const STORAGE_KEY = "fixeve_goals";
+let goals = [];
+let editingId = null;
+
+/* 日本時間の今日（0時） */
+function getTodayJST(){
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+}
+
+/* ロード */
+function loadGoals(){
+  goals = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+}
+
+/* セーブ */
+function saveGoals(){
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(goals));
+}
+
+/* 残り日数 */
+function countdown(endDate){
+  const today = getTodayJST();
+  const end = new Date(endDate + "T00:00:00");
+  const diff = Math.floor((end - today) / 86400000);
+  if(diff > 0) return `残り ${diff}日`;
+  if(diff === 0) return "今日まで";
+  return `期限超過 ${Math.abs(diff)}日`;
+}
+
+/* 描画 */
+function render(){
+  const list = document.getElementById("goalList");
+  list.innerHTML = "";
+  goals.forEach(g=>{
+    const card = document.createElement("div");
+    card.className = "goal-card";
+
+    card.innerHTML = `
+      <div class="goal-main">
+        <div class="goal-title">${g.title}</div>
+        <div class="goal-countdown">${countdown(g.endDate)}</div>
+      </div>
+      <div class="goal-actions">
+        <button class="edit-btn">見直し</button>
+        <button class="delete-btn">破壊</button>
+      </div>
+    `;
+
+    card.querySelector(".goal-main").onclick = ()=>showNote(g.note);
+    card.querySelector(".edit-btn").onclick = ()=>openEdit(g.id);
+    card.querySelector(".delete-btn").onclick = ()=>deleteGoal(g.id);
+
+    list.appendChild(card);
+  });
+}
+
+/* モーダル操作 */
+function openCreate(){
+  editingId = null;
+  document.getElementById("modalTitle").textContent = "目標作成";
+  goalTitle.value = "";
+  goalDate.value = "";
+  goalNote.value = "";
+  editModal.style.display = "flex";
+}
+function openEdit(id){
+  const g = goals.find(x=>x.id===id);
+  editingId = id;
+  document.getElementById("modalTitle").textContent = "目標見直し";
+  goalTitle.value = g.title;
+  goalDate.value = g.endDate;
+  goalNote.value = g.note;
+  editModal.style.display = "flex";
+}
+function closeModal(){ editModal.style.display = "none"; }
+function saveGoal(){
+  if(!goalTitle.value || !goalDate.value) return alert("タイトルと終了日を入力してね");
+  if(editingId){
+    const g = goals.find(x=>x.id===editingId);
+    g.title = goalTitle.value;
+    g.endDate = goalDate.value;
+    g.note = goalNote.value;
+  }else{
+    goals.push({
+      id: crypto.randomUUID(),
+      title: goalTitle.value,
+      endDate: goalDate.value,
+      note: goalNote.value
+    });
+  }
+  saveGoals();
+  closeModal();
+  render();
+}
+
+/* 備考 */
+function showNote(text){
+  noteText.textContent = text || "（備考なし）";
+  noteModal.style.display = "flex";
+}
+function closeNote(){ noteModal.style.display = "none"; }
+
+/* 削除 */
+function deleteGoal(id){
+  if(!confirm("この目標を削除しますか？")) return;
+  goals = goals.filter(g=>g.id!==id);
+  saveGoals();
+  render();
+}
+function clearAll(){
+  if(!confirm("すべての目標を削除しますか？")) return;
+  goals = [];
+  saveGoals();
+  render();
+}
+
+/* 初期化 */
+loadGoals();
+render();
+</script>
 </body>
 </html>
